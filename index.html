@@ -3905,6 +3905,12 @@ function doPost(e) {
     });
   }
 
+  function hasValidLine(rawLine) {
+    const cleaned = String(rawLine || '').trim();
+    if (!cleaned) return false;
+    return !/^(-+|–+|—|n\/a|none|null|leer|keine|ohne|pause|frei)$/i.test(cleaned);
+  }
+
   async function handlePerdisImageSelected(e) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -3933,18 +3939,29 @@ function doPost(e) {
       statusEl.textContent = '🤖 KI liest Perdis-Dienstplan aus...';
 
       const promptText = `Du bist ein Assistent für Busfahrer im ÖPNV (Perdis Dienstplansoftware, z.B. ICB Frankfurt).
-Analysiere diesen Perdis-Screenshot ("Tätigkeiten und Abwesenheiten" oder Dienstübersicht).
-Fasse zusammenhängende Fahrten derselben Linie/des selben Kurses zu logischen Dienstblöcken zusammen (inkl. zugehörigem Vor-/Nachlauf bzw. Wegzeiten, sofern kein großer Linienwechsel stattfindet).
+Analysiere diese Perdis-Tabelle ("Tätigkeiten und Abwesenheiten") Zeile für Zeile anhand der Spalten:
+Dienst | Von | Ort | Bis | Ort | Abw. | Linie | Kurs | Umlauf | Beschreibung
+
+STRENGE REGELN FÜR ZEITEN & LINIEN:
+1. Berücksichtige AUSSCHLIESSLICH Dienstblöcke, die eine ausgefüllte Spalte "Linie" (und ggf. "Kurs") besitzen. Erstelle NIEMALS einen eigenen Dienstblock für Zeilen ohne Linie!
+2. VORBEREITUNGSZEIT (Vorlauf vor der ersten Linie des Dienstes) HINZUFÜGEN:
+   - Wenn unmittelbar vor der ersten Linienfahrt eines Dienstes eine Vorbereitungszeit am selben Startort ohne Linie steht (z.B. 06:12 BBRE bis 06:32 BBRE direkt vor Linie 39/11 ab 06:32 BBRE), gehört diese Vorbereitungszeit MIT zum ersten Dienstblock!
+   - Der Start ("start") des ersten Dienstblocks ist in diesem Fall der Beginn der Vorbereitungszeit (z.B. 06:12 am Startort BBRE).
+3. NACHBEREITUNGSZEIT, WEGZEITEN & PAUSEN OHNE LINIE IGNORIEREN:
+   - IGNORIERE alle Zeilen nach einem Linienblock, bei denen die Spalte "Linie" leer ist — insbesondere Nachbereitungszeiten am selben Ort (z.B. 13:33 SB bis 13:43 SB), Wegzeiten zwischen zwei Orten (z.B. 08:29 BBRE bis 09:14 SB) und Pausen (z.B. 09:14 SB bis 09:49 SB)!
+   - Das Ende ("end") und der Zielort ("dest") jedes Dienstblocks ist exakt das "Bis" und der zweite "Ort" der LETZTEN Zeile, in der diese Linie steht (z.B. 08:29 BBRE bei 39/11 und 13:33 SB bei 78/4).
+4. Fasse nur direkt aufeinanderfolgende Zeilen derselben Linie/desselben Kurses zusammen.
+
 Gib NUR valides JSON ohne Markdown-Codeblock zurück, exakt in diesem Format:
 {
   "shifts": [
     {
       "date": "YYYY-MM-DD",
-      "line": "Linie/Kurs (z.B. 39/11 oder M55)",
+      "line": "Linie/Kurs (z.B. 39/11 oder 78/4)",
       "start": "HH:MM",
       "end": "HH:MM",
-      "origin": "Startort-Kürzel (z.B. BBRE)",
-      "dest": "Endort-Kürzel (z.B. SB)",
+      "origin": "Startort-Kürzel",
+      "dest": "Endort-Kürzel der letzten Zeile mit Linie",
       "bus": "",
       "note": "Dienstnummer, Umlauf und wichtige Zwischenorte"
     }
@@ -4002,14 +4019,19 @@ Falls kein Datum erkennbar ist, nutze "${selectedDateStr}".`;
       rawText = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
       const parsed = JSON.parse(rawText);
 
-      if (!parsed || !Array.isArray(parsed.shifts) || parsed.shifts.length === 0) {
+      if (!parsed || !Array.isArray(parsed.shifts)) {
         throw new Error('Keine Dienstzeiten im Screenshot erkannt.');
       }
 
-      parsedPerdisBlocks = parsed.shifts.map((s, idx) => ({
+      const validShifts = parsed.shifts.filter(s => hasValidLine(s && s.line));
+      if (validShifts.length === 0) {
+        throw new Error('Keine Zeilen mit eingetragener Linie im Screenshot erkannt.');
+      }
+
+      parsedPerdisBlocks = validShifts.map((s, idx) => ({
         id: 'perdis_' + Date.now() + '_' + idx,
         date: /^\d{4}-\d{2}-\d{2}$/.test(s.date || '') ? s.date : selectedDateStr,
-        line: String(s.line || 'Dienst').trim(),
+        line: String(s.line).trim(),
         start: String(s.start || '06:00').trim(),
         end: String(s.end || '14:00').trim(),
         origin: String(s.origin || '').trim(),
@@ -4071,17 +4093,24 @@ Falls kein Datum erkennbar ist, nutze "${selectedDateStr}".`;
   }
 
   function applyPerdisParsedShifts() {
-    if (!parsedPerdisBlocks.length) return;
-    parsedPerdisBlocks.forEach(b => {
-      state.shifts.push(b);
+    const filteredBlocks = parsedPerdisBlocks.filter(b => hasValidLine(b.line));
+    if (!filteredBlocks.length) {
+      showToast('Keine Einträge mit Linie zum Übernehmen');
+      return;
+    }
+    filteredBlocks.forEach(b => {
+      state.shifts.push({
+        ...b,
+        line: String(b.line).trim()
+      });
     });
-    selectedDateStr = parsedPerdisBlocks[0].date || selectedDateStr;
+    selectedDateStr = filteredBlocks[0].date || selectedDateStr;
     userManualScrollLock = false;
     saveState();
     closeModal('perdisModal');
     switchTab('heute');
     renderAll();
-    showToast(`${parsedPerdisBlocks.length} Dienstblock/-blöcke übernommen`);
+    showToast(`${filteredBlocks.length} Dienstblock/-blöcke übernommen`);
   }
 
   // Initialize App
