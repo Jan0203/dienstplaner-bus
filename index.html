@@ -1588,6 +1588,98 @@
     margin-bottom: 9px;
   }
 
+
+  /* Bus-Übersicht Notizen / Mängel Reiter */
+  .bus-subtabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    background: #f1f5f9;
+    padding: 4px;
+    border-radius: 14px;
+    margin-bottom: 12px;
+  }
+
+  .bus-subtab-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 800;
+    padding: 8px 10px;
+    border-radius: 11px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .bus-subtab-btn.active {
+    background: #ffffff;
+    color: var(--navy);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  }
+
+  .bus-note-badge {
+    background: #fef3c7;
+    color: #b45309;
+    font-size: 11px;
+    font-weight: 900;
+    padding: 1px 7px;
+    border-radius: 999px;
+  }
+
+  .bus-note-item {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 11px 12px;
+    margin-bottom: 8px;
+  }
+
+  .bus-note-item.defect {
+    background: #fffbeb;
+    border-color: #fde68a;
+  }
+
+  .bus-note-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+    flex-wrap: wrap;
+  }
+
+  .bus-note-tag {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 7px;
+    background: #e2e8f0;
+    color: var(--navy);
+  }
+
+  .bus-note-tag.defect {
+    background: #fef3c7;
+    color: #b45309;
+  }
+
+  .bus-note-meta {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .bus-note-text {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--navy);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
 </style>
 </head>
 <body>
@@ -1821,21 +1913,60 @@
       <button class="close-circle" onclick="closeModal('busModal')">×</button>
     </div>
 
-    <form onsubmit="addBus(event)" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:12px;margin-bottom:14px;">
-      <div class="form-grid-2">
-        <div class="form-group" style="margin-bottom:8px;">
-          <label class="form-label" for="busNumberInput">Wagennummer</label>
-          <input class="form-input" type="text" id="busNumberInput" placeholder="z. B. 560" required />
-        </div>
-        <div class="form-group" style="margin-bottom:8px;">
-          <label class="form-label" for="busModelInput">Fahrzeugtyp (optional)</label>
-          <input class="form-input" type="text" id="busModelInput" placeholder="z. B. Citaro G" />
-        </div>
-      </div>
-      <button type="submit" class="btn-primary" style="width:100%;">+ Bus hinzufügen</button>
-    </form>
+    <div class="bus-subtabs" role="tablist" aria-label="Bus-Übersicht Bereiche">
+      <button type="button" class="bus-subtab-btn active" id="busSubtabFleet" onclick="switchBusModalTab('fleet')">
+        <span>🚌 Fuhrpark</span>
+      </button>
+      <button type="button" class="bus-subtab-btn" id="busSubtabNotes" onclick="switchBusModalTab('notes')">
+        <span>📝 Notizen / Mängel</span>
+        <span class="bus-note-badge" id="busNotesBadgeCount">0</span>
+      </button>
+    </div>
 
-    <div id="busListContainer"></div>
+    <div id="busFleetPanel">
+      <form onsubmit="addBus(event)" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:12px;margin-bottom:14px;">
+        <div class="form-grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label" for="busNumberInput">Wagennummer</label>
+            <input class="form-input" type="text" id="busNumberInput" placeholder="z. B. 560" required />
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label" for="busModelInput">Fahrzeugtyp (optional)</label>
+            <input class="form-input" type="text" id="busModelInput" placeholder="z. B. Citaro G" />
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">+ Bus hinzufügen</button>
+      </form>
+
+      <div id="busListContainer"></div>
+    </div>
+
+    <div id="busNotesPanel" style="display:none;">
+      <form onsubmit="addBusNote(event)" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:12px;margin-bottom:14px;">
+        <div class="form-grid-2">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label" for="busNoteTypeInput">Art</label>
+            <select class="form-select" id="busNoteTypeInput">
+              <option value="Busmangel">Busmangel</option>
+              <option value="Notiz">Notiz</option>
+              <option value="Technik / Kasse">Technik / Kasse</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label class="form-label" for="busNoteBusInput">Wagennummer (optional)</label>
+            <input class="form-input" type="text" id="busNoteBusInput" list="busNumberDatalist" placeholder="z. B. 560 oder alle" />
+            <datalist id="busNumberDatalist"></datalist>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:10px;">
+          <label class="form-label" for="busNoteTextInput">Mangel / Notiz</label>
+          <textarea class="form-textarea" rows="2" id="busNoteTextInput" placeholder="z. B. Tür 2 schließt langsam, Klimaanlage, Scheibenwischer..." required></textarea>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">+ Notiz / Mangel speichern</button>
+      </form>
+
+      <div id="busNotesListContainer"></div>
+    </div>
   </div>
 </div>
 
@@ -2066,7 +2197,8 @@ function doPost(e) {
     },
     shifts: [],
     buses: [],
-    detours: []
+    detours: [],
+    busNotes: []
   };
 
   let driveSyncStatus = 'disconnected'; // 'disconnected' | 'connected' | 'syncing' | 'error'
@@ -2197,6 +2329,7 @@ function doPost(e) {
           state.shifts = Array.isArray(parsed.shifts) ? parsed.shifts : [];
           state.buses = Array.isArray(parsed.buses) ? parsed.buses : [];
           state.detours = Array.isArray(parsed.detours) ? parsed.detours : [];
+          state.busNotes = Array.isArray(parsed.busNotes) ? parsed.busNotes : [];
         }
       }
       const params = new URLSearchParams(window.location.search);
@@ -2470,6 +2603,7 @@ function doPost(e) {
       company || 'Firma in Einstellungen festlegen';
 
     document.getElementById('busCountLabel').textContent = `Busse (${state.buses.length})`;
+    updateBusNotesBadge();
     document.getElementById('drawerBusBadge').textContent = state.buses.length;
 
     const navDot = document.getElementById('detourNavDot');
@@ -3199,10 +3333,101 @@ function doPost(e) {
     showToast('Dienst gelöscht');
   }
 
-  /* Bus Modal */
-  function openBusModal(fromShift = false) {
+  /* Bus Modal & Notizen / Mängel Reiter */
+  let activeBusModalTab = 'fleet';
+
+  function updateBusNotesBadge() {
+    const count = Array.isArray(state.busNotes) ? state.busNotes.length : 0;
+    const badge = document.getElementById('busNotesBadgeCount');
+    if (badge) badge.textContent = String(count);
+  }
+
+  function switchBusModalTab(tab) {
+    activeBusModalTab = tab === 'notes' ? 'notes' : 'fleet';
+    const isNotes = activeBusModalTab === 'notes';
+    document.getElementById('busSubtabFleet').classList.toggle('active', !isNotes);
+    document.getElementById('busSubtabNotes').classList.toggle('active', isNotes);
+    document.getElementById('busFleetPanel').style.display = isNotes ? 'none' : 'block';
+    document.getElementById('busNotesPanel').style.display = isNotes ? 'block' : 'none';
+    if (isNotes) {
+      populateBusNoteDatalist();
+      renderBusNotesList();
+    } else {
+      renderBusList();
+    }
+  }
+
+  function populateBusNoteDatalist() {
+    const dl = document.getElementById('busNumberDatalist');
+    if (!dl) return;
+    dl.innerHTML = state.buses.map(b => `<option value="${escapeHtml(b.number)}">${escapeHtml(b.model ? b.number + ' (' + b.model + ')' : b.number)}</option>`).join('');
+  }
+
+  function renderBusNotesList() {
+    updateBusNotesBadge();
+    const container = document.getElementById('busNotesListContainer');
+    if (!container) return;
+    const notes = Array.isArray(state.busNotes) ? state.busNotes : [];
+    if (notes.length === 0) {
+      container.innerHTML = `<div style="text-align:center;font-size:13px;color:var(--muted);padding:12px;">Noch keine Busnotizen oder Mängel eingetragen.</div>`;
+      return;
+    }
+
+    container.innerHTML = notes.map(n => {
+      const isDefect = n.type === 'Busmangel';
+      const busLabel = n.bus ? `🚌 Wagen ${escapeHtml(n.bus)}` : '🚌 Allgemein';
+      return `
+        <div class="bus-note-item ${isDefect ? 'defect' : ''}">
+          <div class="bus-note-top">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="bus-note-tag ${isDefect ? 'defect' : ''}">${escapeHtml(n.type || 'Notiz')}</span>
+              <span style="font-size:12px;font-weight:800;color:var(--navy);">${busLabel}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="bus-note-meta">${escapeHtml(n.createdAt || '')}</span>
+              <button type="button" class="btn-danger" style="padding:3px 8px;font-size:11.5px;" onclick="removeBusNote('${escapeHtml(n.id)}')">×</button>
+            </div>
+          </div>
+          <div class="bus-note-text">${escapeHtml(n.text || '')}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function addBusNote(e) {
+    e.preventDefault();
+    const type = document.getElementById('busNoteTypeInput').value || 'Notiz';
+    const bus = document.getElementById('busNoteBusInput').value.trim();
+    const text = document.getElementById('busNoteTextInput').value.trim();
+    if (!text) return;
+
+    if (!Array.isArray(state.busNotes)) state.busNotes = [];
+    state.busNotes.unshift({
+      id: 'bnote_' + Date.now(),
+      type,
+      bus,
+      text,
+      createdAt: formatNowDE()
+    });
+
+    document.getElementById('busNoteTextInput').value = '';
+    saveState();
+    renderBusNotesList();
+    showToast(type + ' gespeichert');
+  }
+
+  function removeBusNote(noteId) {
+    state.busNotes = (state.busNotes || []).filter(n => n.id !== noteId);
+    saveState();
+    renderBusNotesList();
+    showToast('Eintrag gelöscht');
+  }
+
+  function openBusModal(fromShift = false, initialTab = 'fleet') {
     returnToShiftAfterBus = !!fromShift;
+    updateBusNotesBadge();
     renderBusList();
+    switchBusModalTab(fromShift ? 'fleet' : initialTab);
     document.getElementById('busModal').classList.add('open');
   }
 
@@ -3384,7 +3609,8 @@ function doPost(e) {
         },
         shifts: state.shifts,
         buses: state.buses,
-        detours: state.detours
+        detours: state.detours,
+        busNotes: state.busNotes
       };
 
       const res = await fetch(url, {
@@ -3424,7 +3650,7 @@ function doPost(e) {
       const remoteTs = Number(remote && remote.updatedAt) || 0;
       const localTs = Number(state.updatedAt) || 0;
 
-      if (remoteTs > localTs && (Array.isArray(remote.shifts) || Array.isArray(remote.buses) || Array.isArray(remote.detours))) {
+      if (remoteTs > localTs && (Array.isArray(remote.shifts) || Array.isArray(remote.buses) || Array.isArray(remote.detours) || Array.isArray(remote.busNotes))) {
         state.updatedAt = remoteTs;
         if (remote.settings) {
           state.settings.companyName = remote.settings.companyName || state.settings.companyName;
@@ -3434,6 +3660,7 @@ function doPost(e) {
         state.shifts = Array.isArray(remote.shifts) ? remote.shifts : [];
         state.buses = Array.isArray(remote.buses) ? remote.buses : [];
         state.detours = Array.isArray(remote.detours) ? remote.detours : [];
+        state.busNotes = Array.isArray(remote.busNotes) ? remote.busNotes : state.busNotes;
         state.settings.lastDriveSync = formatNowDE();
         driveSyncStatus = 'connected';
         saveState(true);
@@ -3442,7 +3669,7 @@ function doPost(e) {
         return;
       }
 
-      if (localTs > 0 || state.shifts.length > 0 || state.buses.length > 0 || state.detours.length > 0) {
+      if (localTs > 0 || state.shifts.length > 0 || state.buses.length > 0 || state.detours.length > 0 || state.busNotes.length > 0) {
         await uploadStateToGoogleDrive(notify);
       } else {
         state.settings.lastDriveSync = formatNowDE();
@@ -3530,7 +3757,8 @@ function doPost(e) {
       },
       shifts: [],
       buses: [],
-      detours: []
+      detours: [],
+      busNotes: []
     };
     saveState();
     closeModal('settingsModal');
@@ -3612,6 +3840,7 @@ function doPost(e) {
           if (Array.isArray(parsed.shifts)) state.shifts = parsed.shifts;
           if (Array.isArray(parsed.buses)) state.buses = parsed.buses;
           if (Array.isArray(parsed.detours)) state.detours = parsed.detours;
+          if (Array.isArray(parsed.busNotes)) state.busNotes = parsed.busNotes;
           saveState();
           renderAll();
           showToast('Backup erfolgreich importiert');
