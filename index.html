@@ -5882,6 +5882,38 @@ Falls kein Datum erkennbar ist, nutze "${selectedDateStr}".`;
     if (outDesc.active && !outDesc.unconfigured) fetchOepnvJourneyForDescriptor(outDesc, forceRefresh);
   }
 
+  function openOeffiNgForDirection(direction) {
+    const dayShifts = state.shifts
+      .filter(s => s.date === selectedDateStr)
+      .sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+    const desc = getOepnvTripDescriptor(direction, dayShifts, selectedDateStr);
+    if (!desc || !desc.active || desc.unconfigured) return;
+
+    const [datePart, timePart] = String(desc.targetIso || '').split('T');
+    const [yyyy, mm, dd] = (datePart || selectedDateStr).split('-');
+    const dateDE = `${dd}.${mm}.${yyyy}`;
+    const timeHM = (timePart || '06:00').slice(0, 5);
+    const isArrival = desc.direction === 'inbound';
+
+    const params = [
+      `from=${encodeURIComponent(desc.fromStop.name)}`,
+      `to=${encodeURIComponent(desc.toStop.name)}`,
+      `date=${encodeURIComponent(dateDE)}`,
+      `time=${encodeURIComponent(timeHM)}`,
+      `timeSel=${isArrival ? 'arrive' : 'depart'}`
+    ].join('&');
+
+    const fallbackWeb = `https://www.bahn.de/buchung/fahrplan/suche#sts=true&so=${encodeURIComponent(desc.fromStop.name)}&zo=${encodeURIComponent(desc.toStop.name)}`;
+    const isAndroid = /android/i.test(navigator.userAgent || '');
+
+    if (isAndroid) {
+      const intentUrl = `intent://www.rmv.de/auskunft/bin/jp/query.exe/dn?${params}#Intent;scheme=https;package=de.schildbach.oeffi;S.browser_fallback_url=${encodeURIComponent(fallbackWeb)};end`;
+      window.location.href = intentUrl;
+    } else {
+      window.open(fallbackWeb, '_blank', 'noopener');
+    }
+  }
+
   function refreshOepnvDirection(direction) {
     const dayShifts = state.shifts
       .filter(s => s.date === selectedDateStr)
@@ -5932,6 +5964,7 @@ Falls kein Datum erkennbar ist, nutze "${selectedDateStr}".`;
 
     const bahnUrl = `https://www.bahn.de/buchung/fahrplan/suche#sts=true&so=${encodeURIComponent(desc.fromStop.name)}&zo=${encodeURIComponent(desc.toStop.name)}`;
     const rmvUrl = `https://www.rmv.de/auskunft/bin/jp/query.exe/dn`;
+    const oeffiLinkHtml = `<button type="button" class="transit-ext-link" style="background:#059669;color:#ffffff;border:none;border-radius:7px;padding:3px 8px;cursor:pointer;font-family:inherit;" onclick="openOeffiNgForDirection('${desc.direction}')">Öffi NG ↗</button>`;
 
     if (!cached || cached.loading) {
       return `
@@ -5959,7 +5992,8 @@ Falls kein Datum erkennbar ist, nutze "${selectedDateStr}".`;
           </div>
           <div class="transit-sub-row">
             <span>${escapeHtml(desc.fromStop.name)} → ${escapeHtml(desc.toStop.name)}</span>
-            <div style="display:flex;gap:10px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+              ${oeffiLinkHtml}
               <a class="transit-ext-link" href="${rmvUrl}" target="_blank" rel="noopener">RMV ↗</a>
               <a class="transit-ext-link" href="${bahnUrl}" target="_blank" rel="noopener">DB ↗</a>
             </div>
@@ -5996,7 +6030,8 @@ Falls kein Datum erkennbar ist, nutze "${selectedDateStr}".`;
         </div>
         <div class="transit-sub-row">
           <span>${escapeHtml(desc.fromStop.name)} → ${escapeHtml(desc.toStop.name)} • ${escapeHtml(bufferHint)}</span>
-          <div style="display:flex;gap:10px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            ${oeffiLinkHtml}
             <a class="transit-ext-link" href="${rmvUrl}" target="_blank" rel="noopener">RMV ↗</a>
             <a class="transit-ext-link" href="${bahnUrl}" target="_blank" rel="noopener">DB ↗</a>
           </div>
